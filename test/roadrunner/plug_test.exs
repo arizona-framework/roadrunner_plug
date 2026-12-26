@@ -121,6 +121,24 @@ defmodule Roadrunner.PlugTest do
     assert info.sock_data == %{address: {127, 0, 0, 1}, port: port}
   end
 
+  test "reports Unix socket addresses as paths" do
+    path = Path.join(System.tmp_dir!(), "rr_#{System.unique_integer([:positive])}.sock")
+    on_exit(fn -> File.rm(path) end)
+
+    start_supervised!(
+      {Roadrunner.Plug,
+       plug: {TestPlug, report: self()}, ip: {:local, path}, port: 0, name: :rr_plug_unix},
+      id: :unix
+    )
+
+    {:ok, sock} = :gen_tcp.connect({:local, path}, 0, [:binary, active: false])
+    :ok = :gen_tcp.send(sock, "GET /info HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n")
+    assert_receive {:info, info}, 1000
+    assert info.sock_data == %{address: {:local, path}, port: 0}
+    assert info.peer_data == %{address: {:local, ""}, port: 0, ssl_cert: nil}
+    assert info.remote_ip == {:local, ""}
+  end
+
   test "HEAD on a chunked response sends the head only", %{port: port} do
     response = raw(port, "HEAD /chunked HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n")
     assert response =~ "transfer-encoding: chunked"
@@ -321,6 +339,14 @@ defmodule Roadrunner.PlugTest do
       assert {:close, <<1000::16>>} = recv_frame(sock)
       assert_receive {:terminated, :remote}
     end
+
+    test "a client close with a reason, or with no code, reports remote", %{port: port} do
+      for payload <- [<<4000::16, "bye">>, ""] do
+        sock = ws_connect(port)
+        :ok = :gen_tcp.send(sock, masked(0x88, payload))
+        assert_receive {:terminated, :remote}, 1000
+      end
+    end
   end
 
   # --- helpers ---
@@ -403,6 +429,13 @@ defmodule Roadrunner.PlugTest do
     test "max_frame_size also sets the message cap" do
       assert %{max_frame_size: 100, max_message_size: 100} =
                Roadrunner.Plug.WebSock.upgrade_opts(max_frame_size: 100)
+    end
+
+    test "no cap, or one over roadrunner's largest, is that largest" do
+      for size <- [0, 0x100000000] do
+        assert %{max_frame_size: 0x7FFFFFFF, max_message_size: 0x7FFFFFFF} =
+                 Roadrunner.Plug.WebSock.upgrade_opts(max_frame_size: size)
+      end
     end
   end
 end

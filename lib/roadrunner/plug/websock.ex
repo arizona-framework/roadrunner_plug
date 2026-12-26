@@ -17,6 +17,9 @@ defmodule Roadrunner.Plug.WebSock do
   # payload bytes less the 2-byte code (RFC 6455 §5.5).
   @max_close_reason 123
 
+  # The largest frame and message cap roadrunner takes.
+  @max_size 0x7FFFFFFF
+
   @doc "WebSock upgrade options as roadrunner's (`:roadrunner_ws_handler.upgrade_opts/0`)."
   @spec upgrade_opts(keyword()) :: map()
   def upgrade_opts(opts) do
@@ -30,11 +33,14 @@ defmodule Roadrunner.Plug.WebSock do
       {:compress, compress}, acc when is_boolean(compress) ->
         Map.put(acc, :compress, compress)
 
-      # WebSock's 0 means no cap; roadrunner's would refuse every frame.
-      # The message cap follows, so one frame of that size is a message
-      # roadrunner takes.
+      # WebSock's 0 means no cap; roadrunner's would refuse every frame, so
+      # it gets the largest it takes, as does any size over that. The message
+      # cap follows, so one frame of that size is a message roadrunner takes.
+      {:max_frame_size, 0}, acc ->
+        Map.merge(acc, size_caps(@max_size))
+
       {:max_frame_size, size}, acc when is_integer(size) and size > 0 ->
-        Map.merge(acc, %{max_frame_size: size, max_message_size: size})
+        Map.merge(acc, size_caps(min(size, @max_size)))
 
       {:fullsweep_after, n}, acc ->
         Map.put(acc, :fullsweep_after, n)
@@ -48,6 +54,8 @@ defmodule Roadrunner.Plug.WebSock do
         acc
     end)
   end
+
+  defp size_caps(size), do: %{max_frame_size: size, max_message_size: size}
 
   @impl true
   def init({websock, state}), do: call(websock, state, fn -> websock.init(state) end)
@@ -78,7 +86,10 @@ defmodule Roadrunner.Plug.WebSock do
     {:close, 1001, "", {websock, state}}
   end
 
+  # From Roadrunner 0.17, a client's close with a code gives it and its reason;
+  # WebSock's reason for either is `:remote`.
   @impl true
+  def terminate({:remote, _code, _reason}, session), do: terminate(:remote, session)
   def terminate(reason, {websock, state}), do: terminate_websock(websock, reason, state)
 
   def terminate(_reason, {websock, state, stop_reason}),

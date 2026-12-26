@@ -36,7 +36,7 @@ defmodule Roadrunner.Plug.Adapter do
       path_info: String.split(path, "/", trim: true),
       port: port,
       query_string: :roadrunner_req.qs(req),
-      remote_ip: :roadrunner_req.client_ip(req) || {0, 0, 0, 0},
+      remote_ip: remote_ip(req),
       req_headers: headers,
       request_path: path,
       scheme: scheme
@@ -279,11 +279,7 @@ defmodule Roadrunner.Plug.Adapter do
 
   @impl true
   def get_peer_data(%{req: req}) do
-    {address, port} =
-      case :roadrunner_req.peer(req) do
-        {_address, _port} = peer -> peer
-        :undefined -> {{0, 0, 0, 0}, 0}
-      end
+    {address, port} = peer(req)
 
     ssl_cert =
       case :roadrunner_req.peercert(req) do
@@ -297,8 +293,39 @@ defmodule Roadrunner.Plug.Adapter do
   @impl true
   def get_sock_data(%{req: req}) do
     case :roadrunner_req.sockname(req) do
-      {:ok, {address, port}} -> %{address: address, port: port}
-      {:error, _reason} -> %{address: {0, 0, 0, 0}, port: 0}
+      {:ok, sockname} ->
+        {address, port} = address(sockname)
+        %{address: address, port: port}
+
+      {:error, _reason} ->
+        %{address: {0, 0, 0, 0}, port: 0}
+    end
+  end
+
+  # A Unix socket's address is its path, as Bandit has it: `{:local, path}`
+  # with port 0.
+  defp address({:local, _path} = address), do: {address, 0}
+  defp address({_ip, _port} = address), do: address
+
+  # Roadrunner 0.17 reports no address for a Unix socket's client, not even a
+  # path it bound: the server's own address, while the socket is open, tells
+  # it apart from a client whose address could not be read.
+  defp peer(req) do
+    with :undefined <- :roadrunner_req.peer(req),
+         {:ok, {:local, _path}} <- :roadrunner_req.sockname(req) do
+      {{:local, ""}, 0}
+    else
+      {:ok, _sockname} -> {{0, 0, 0, 0}, 0}
+      {:error, _reason} -> {{0, 0, 0, 0}, 0}
+      peer -> address(peer)
+    end
+  end
+
+  # The client's IP, which a proxy may have told, or its Unix socket.
+  defp remote_ip(req) do
+    case :roadrunner_req.client_ip(req) do
+      ip when tuple_size(ip) in [4, 8] -> ip
+      _none -> req |> peer() |> elem(0)
     end
   end
 
