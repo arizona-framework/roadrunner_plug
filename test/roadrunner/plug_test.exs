@@ -321,6 +321,14 @@ defmodule Roadrunner.PlugTest do
       assert {:close, <<1000::16>>} = recv_frame(sock)
       assert_receive {:terminated, :remote}
     end
+
+    test "a client close with a reason, or with no code, reports remote", %{port: port} do
+      for payload <- [<<4000::16, "bye">>, ""] do
+        sock = ws_connect(port)
+        :ok = :gen_tcp.send(sock, masked(0x88, payload))
+        assert_receive {:terminated, :remote}, 1000
+      end
+    end
   end
 
   # --- helpers ---

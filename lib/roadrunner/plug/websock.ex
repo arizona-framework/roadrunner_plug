@@ -78,7 +78,10 @@ defmodule Roadrunner.Plug.WebSock do
     {:close, 1001, "", {websock, state}}
   end
 
+  # From Roadrunner 0.17, a client's close with a code gives it and its reason;
+  # WebSock's reason for either is `:remote`.
   @impl true
+  def terminate({:remote, _code, _reason}, session), do: terminate(:remote, session)
   def terminate(reason, {websock, state}), do: terminate_websock(websock, reason, state)
 
   def terminate(_reason, {websock, state, stop_reason}),
