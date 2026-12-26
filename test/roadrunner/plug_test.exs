@@ -412,5 +412,12 @@ defmodule Roadrunner.PlugTest do
       assert %{max_frame_size: 100, max_message_size: 100} =
                Roadrunner.Plug.WebSock.upgrade_opts(max_frame_size: 100)
     end
+
+    test "no cap, or one over roadrunner's largest, is that largest" do
+      for size <- [0, 0x100000000] do
+        assert %{max_frame_size: 0x7FFFFFFF, max_message_size: 0x7FFFFFFF} =
+                 Roadrunner.Plug.WebSock.upgrade_opts(max_frame_size: size)
+      end
+    end
   end
 end
