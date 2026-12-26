@@ -121,6 +121,24 @@ defmodule Roadrunner.PlugTest do
     assert info.sock_data == %{address: {127, 0, 0, 1}, port: port}
   end
 
+  test "reports Unix socket addresses as paths" do
+    path = Path.join(System.tmp_dir!(), "rr_#{System.unique_integer([:positive])}.sock")
+    on_exit(fn -> File.rm(path) end)
+
+    start_supervised!(
+      {Roadrunner.Plug,
+       plug: {TestPlug, report: self()}, ip: {:local, path}, port: 0, name: :rr_plug_unix},
+      id: :unix
+    )
+
+    {:ok, sock} = :gen_tcp.connect({:local, path}, 0, [:binary, active: false])
+    :ok = :gen_tcp.send(sock, "GET /info HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n")
+    assert_receive {:info, info}, 1000
+    assert info.sock_data == %{address: {:local, path}, port: 0}
+    assert info.peer_data == %{address: {:local, ""}, port: 0, ssl_cert: nil}
+    assert info.remote_ip == {:local, ""}
+  end
+
   test "HEAD on a chunked response sends the head only", %{port: port} do
     response = raw(port, "HEAD /chunked HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n")
     assert response =~ "transfer-encoding: chunked"
