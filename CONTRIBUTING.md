@@ -13,7 +13,8 @@
 
 ## Setup
 
-You need Erlang/OTP 27 or later and Elixir 1.18 or later (install via
+You need Erlang/OTP 27 or later and Elixir 1.18 or later. `.tool-versions`
+has the versions to develop with (install via
 [mise](https://mise.jdx.dev/) or [asdf](https://asdf-vm.com/)).
 
 ```bash
@@ -31,6 +32,8 @@ checks:
 - `mix compile --warnings-as-errors`
 - `mix test`
 - `mix docs --warnings-as-errors`
+- `mix deps.unlock --check-unused`
+- `mix hex.build`
 
 ## License
 
@@ -64,7 +67,7 @@ If this is done, open up a
 We may discuss details with you regarding the implementation, and its inclusion within the project.
 
 We try to have as many of Roadrunner.Plug's features tested as possible. Everything that a user can do,
-and is repeatable in any way, should be tested, to guarantee backwards compatible.
+and is repeatable in any way, should be tested.
 
 ## Submitting your changes
 

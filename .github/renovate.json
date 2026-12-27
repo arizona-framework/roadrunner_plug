@@ -8,7 +8,7 @@
   ],
   "packageRules": [
     {
-      "matchFileNames": [".github/**/*.yml"],
+      "matchFileNames": [".github/**/*.yml", ".tool-versions"],
       "groupName": "dev tools"
     },
     {
