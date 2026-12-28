@@ -43,7 +43,7 @@ defmodule Roadrunner.Plug.MixProject do
       # The first release that knows Roadrunner, for the socket test.
       {:websock_adapter, "0.7.2", only: :test, runtime: false},
       {:jason, "1.4.5", only: :test},
-      {:ex_doc, "0.40.4", only: :dev, runtime: false}
+      {:ex_doc, "0.40.5", only: :dev, runtime: false}
     ]
   end
 
