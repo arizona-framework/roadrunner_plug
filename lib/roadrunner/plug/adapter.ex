@@ -307,17 +307,15 @@ defmodule Roadrunner.Plug.Adapter do
   defp address({:local, _path} = address), do: {address, 0}
   defp address({_ip, _port} = address), do: address
 
-  # Roadrunner 0.17 reports no address for a Unix socket's client, not even a
-  # path it bound: the server's own address, while the socket is open, tells
-  # it apart from a client whose address could not be read.
+  # Roadrunner reports no address for a Unix socket's client, not even a path
+  # it bound: the server's own address, while the socket is open, tells it
+  # apart from a client whose address could not be read.
   defp peer(req) do
-    with :undefined <- :roadrunner_req.peer(req),
-         {:ok, {:local, _path}} <- :roadrunner_req.sockname(req) do
-      {{:local, ""}, 0}
-    else
-      {:ok, _sockname} -> {{0, 0, 0, 0}, 0}
-      {:error, _reason} -> {{0, 0, 0, 0}, 0}
-      peer -> address(peer)
+    with :undefined <- :roadrunner_req.peer(req) do
+      case :roadrunner_req.sockname(req) do
+        {:ok, {:local, _path}} -> {{:local, ""}, 0}
+        _tcp_or_closed -> {{0, 0, 0, 0}, 0}
+      end
     end
   end
 
