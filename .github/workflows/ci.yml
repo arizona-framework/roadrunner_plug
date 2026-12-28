@@ -61,8 +61,11 @@ jobs:
       - name: Build docs
         run: mix docs --warnings-as-errors
 
-      - name: Build Hex package
-        run: mix hex.build
+      - name: Check the Hex package
+        uses: arizona-framework/.github/.github/actions/check-package@cd7de4e63d5b08ad69406cc33471db7cb3029432 # main
+        with:
+          build: mix hex.build
+          package: roadrunner_plug-*.tar
 
   test:
     name: Test (OTP ${{ matrix.otp }})
