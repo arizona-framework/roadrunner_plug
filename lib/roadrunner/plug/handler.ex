@@ -6,7 +6,7 @@ defmodule Roadrunner.Plug.Handler do
 
   @behaviour :roadrunner_handler
 
-  alias Roadrunner.Plug.Adapter
+  alias Roadrunner.Plug.{Adapter, Dictionary}
 
   @impl true
   def init_route({plug, opts, settings}), do: {plug, plug.init(opts), settings}
@@ -18,6 +18,7 @@ defmodule Roadrunner.Plug.Handler do
   @spec run(:roadrunner_req.request()) :: :roadrunner_req.request()
   def run(req) do
     {plug, opts, settings} = :roadrunner_req.state(req)
+    before = dictionary(:roadrunner_req.version(req))
 
     try do
       req |> Adapter.conn(settings) |> plug.call(opts) |> maybe_send()
@@ -37,9 +38,20 @@ defmodule Roadrunner.Plug.Handler do
         :ok = maybe_upgrade(conn)
         :ok = Adapter.finish_chunked(conn)
         :ok = Adapter.flush_sent()
+        :ok = restore(before, conn)
         Adapter.request(conn)
     end
   end
+
+  # Only HTTP/1.1 serves another request in this process, and not after an
+  # upgrade, whose session goes on with what the plug left, or a crash, which
+  # closes the connection.
+  defp dictionary({1, _minor}), do: Dictionary.snapshot()
+  defp dictionary(_version), do: nil
+
+  defp restore(nil, _conn), do: :ok
+  defp restore(_before, %Plug.Conn{state: :upgraded}), do: :ok
+  defp restore(before, _conn), do: Dictionary.restore(before)
 
   # The exception's Plug status, sent unless the plug already answered.
   defp send_error(kind, reason, req) do
