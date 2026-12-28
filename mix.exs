@@ -32,18 +32,18 @@ defmodule Roadrunner.Plug.MixProject do
 
   defp deps do
     [
-      {:roadrunner, "~> 0.17.0"},
+      {:roadrunner, "0.17.0"},
       {:plug, "~> 1.16"},
       {:websock, "~> 0.5"},
       # Phoenix stays out of this app's runtime applications, and the tests
       # start it: WebSockAdapter lists roadrunner_plug as an optional
       # dependency, so starting Phoenix from here would start this app
       # inside itself.
-      {:phoenix, "~> 1.7", only: :test, runtime: false},
+      {:phoenix, "1.8.19", only: :test, runtime: false},
       # The first release that knows Roadrunner, for the socket test.
-      {:websock_adapter, "~> 0.7", only: :test, runtime: false},
-      {:jason, "~> 1.4", only: :test},
-      {:ex_doc, "~> 0.40", only: :dev, runtime: false}
+      {:websock_adapter, "0.7.2", only: :test, runtime: false},
+      {:jason, "1.4.5", only: :test},
+      {:ex_doc, "0.40.4", only: :dev, runtime: false}
     ]
   end
 
