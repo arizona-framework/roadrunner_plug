@@ -36,6 +36,23 @@ defmodule Roadrunner.Plug.AdapterTest do
 
   defp bracketed(host), do: if(String.contains?(host, ":"), do: "[#{host}]", else: host)
 
+  test "the path is as sent" do
+    raw = "//%61/./b/"
+
+    req = %{
+      method: "GET",
+      target: raw,
+      path: raw,
+      headers: [],
+      scheme: :http,
+      peer: {{127, 0, 0, 1}, 5000}
+    }
+
+    conn = Adapter.conn(req, %{compress: false})
+    assert conn.request_path == raw
+    assert conn.path_info == ["%61", ".", "b"]
+  end
+
   test "builds the conn from the request" do
     conn = conn([{"host", "example.com:4000"}, {"x-a", "1"}])
     assert conn.host == "example.com"
