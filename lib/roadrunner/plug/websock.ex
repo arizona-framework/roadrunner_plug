@@ -9,6 +9,8 @@ defmodule Roadrunner.Plug.WebSock do
 
   require Logger
 
+  alias Roadrunner.Plug.Crash
+
   # WebSockAdapter's documented defaults, which the listener's would
   # otherwise replace: no compression, a 60 s idle timeout.
   @defaults %{compress: false, idle_timeout: 60_000}
@@ -105,7 +107,7 @@ defmodule Roadrunner.Plug.WebSock do
     kind, reason ->
       Logger.error(
         "WebSock handler #{inspect(websock)} crashed: " <>
-          Exception.format(kind, reason, __STACKTRACE__)
+          Crash.format(kind, reason, __STACKTRACE__)
       )
 
       {:close, 1011, "", {websock, state, {:error, reason}}}
@@ -113,6 +115,9 @@ defmodule Roadrunner.Plug.WebSock do
 
   defp terminate_websock(websock, reason, state) do
     if function_exported?(websock, :terminate, 2), do: websock.terminate(reason, state)
+  catch
+    # Roadrunner logs it.
+    kind, reason -> :erlang.raise(kind, Crash.reason(reason), Crash.stacktrace(__STACKTRACE__))
   end
 
   # The close codes for a stop without one follow Bandit's: 1000 for a

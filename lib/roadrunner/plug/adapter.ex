@@ -25,7 +25,8 @@ defmodule Roadrunner.Plug.Adapter do
     # lowercasing of the name.
     headers = :roadrunner_req.headers(req)
     {host, port} = host_port(List.keyfind(headers, "host", 0), scheme)
-    path = :roadrunner_req.path(req)
+    # As sent, which Plug and its routers expect: they decode the segments.
+    path = :roadrunner_req.raw_path(req)
 
     %Plug.Conn{
       adapter:
