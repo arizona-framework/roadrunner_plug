@@ -6,10 +6,20 @@ defmodule Roadrunner.Plug.Handler do
 
   @behaviour :roadrunner_handler
 
-  alias Roadrunner.Plug.{Adapter, Dictionary}
+  alias Roadrunner.Plug.{Adapter, Crash, Dictionary, Hidden}
 
   @impl true
-  def init_route({plug, opts, settings}), do: {plug, plug.init(opts), settings}
+  def init_route({plug, opts, settings}) do
+    # Hidden, as the listener keeps the route in its state, and a request too.
+    {plug, Hidden.hide(plug.init(opts)), settings}
+  catch
+    kind, reason ->
+      stack = __STACKTRACE__
+      # With the plug, as a call at the end of its `init/1` leaves it out of the
+      # stacktrace.
+      reason = {plug, Crash.init_reason(reason, stack, plug)}
+      :erlang.raise(kind, reason, Crash.stacktrace(stack))
+  end
 
   @impl true
   def handle(req), do: {{:send, [], &__MODULE__.run/1}, req}
@@ -21,7 +31,7 @@ defmodule Roadrunner.Plug.Handler do
     before = dictionary(:roadrunner_req.version(req))
 
     try do
-      req |> Adapter.conn(settings) |> plug.call(opts) |> maybe_send()
+      req |> Adapter.conn(settings) |> plug.call(opts.()) |> maybe_send()
     catch
       kind, reason ->
         # As Plug's other servers: answer with the exception's status
@@ -30,17 +40,22 @@ defmodule Roadrunner.Plug.Handler do
         # the request stops quietly (`{:shutdown, _}`). Either way the
         # connection closes, as the body's state is unknown.
         case send_error(kind, reason, req) do
-          status when status >= 500 -> :erlang.raise(kind, reason, __STACKTRACE__)
+          status when status >= 500 -> raise_on(kind, reason, __STACKTRACE__)
           status -> exit({:shutdown, {:plug_status, status}})
         end
     else
-      conn ->
-        :ok = maybe_upgrade(conn)
-        :ok = Adapter.finish_chunked(conn)
-        :ok = Adapter.flush_sent()
-        :ok = restore(before, conn)
-        Adapter.request(conn)
+      conn -> finish(conn, before)
     end
+  end
+
+  defp finish(conn, before) do
+    :ok = maybe_upgrade(conn)
+    :ok = Adapter.finish_chunked(conn)
+    :ok = Adapter.flush_sent()
+    :ok = restore(before, conn)
+    Adapter.request(conn)
+  catch
+    kind, reason -> raise_on(kind, reason, __STACKTRACE__)
   end
 
   # Only HTTP/1.1 serves another request in this process, and not after an
@@ -52,6 +67,15 @@ defmodule Roadrunner.Plug.Handler do
   defp restore(nil, _conn), do: :ok
   defp restore(_before, %Plug.Conn{state: :upgraded}), do: :ok
   defp restore(before, _conn), do: Dictionary.restore(before)
+
+  # `Plug.Router` wraps an exception with the whole conn and the stacktrace it
+  # had, which roadrunner would log as they are.
+  defp raise_on(:error, %Plug.Conn.WrapperError{} = wrapper, _stack) do
+    raise_on(wrapper.kind, wrapper.reason, wrapper.stack)
+  end
+
+  defp raise_on(kind, reason, stack),
+    do: :erlang.raise(kind, Crash.reason(reason), Crash.stacktrace(stack))
 
   # The exception's Plug status, sent unless the plug already answered.
   defp send_error(kind, reason, req) do

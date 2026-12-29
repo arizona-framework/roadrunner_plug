@@ -17,10 +17,14 @@ defmodule Roadrunner.PhoenixAdapter do
   @doc false
   @spec child_specs(module(), keyword()) :: [Supervisor.child_spec()]
   def child_specs(endpoint, config) do
-    otp_app = Keyword.fetch!(config, :otp_app)
+    # Not `fetch!/2`, whose exception shows the whole config.
+    otp_app = config[:otp_app] || raise ArgumentError, "the endpoint's :otp_app is required"
     plug = resolve_plug(config[:code_reloader], endpoint)
 
     for scheme <- [:http, :https], opts = config[scheme] do
+      # Before `Keyword.merge/2`, whose exception shows the whole list.
+      :ok = Roadrunner.Plug.check_opts(opts)
+
       [plug: plug, scheme: scheme, name: name(endpoint, scheme)]
       |> Keyword.merge(tls_base(scheme, otp_app))
       |> Keyword.merge(opts)
