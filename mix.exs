@@ -32,7 +32,7 @@ defmodule Roadrunner.Plug.MixProject do
 
   defp deps do
     [
-      {:roadrunner, "0.18.4"},
+      {:roadrunner, "0.18.5"},
       {:plug, "~> 1.16"},
       {:websock, "~> 0.5"},
       # Phoenix is only in `phoenix_test`, see there.
