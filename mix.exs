@@ -1,7 +1,7 @@
 defmodule Roadrunner.Plug.MixProject do
   use Mix.Project
 
-  @version "0.4.4"
+  @version "0.4.5"
   @source_url "https://github.com/arizona-framework/roadrunner_plug"
 
   def project do
@@ -32,7 +32,7 @@ defmodule Roadrunner.Plug.MixProject do
 
   defp deps do
     [
-      {:roadrunner, "0.18.4"},
+      {:roadrunner, "0.18.5"},
       {:plug, "~> 1.16"},
       {:websock, "~> 0.5"},
       # Phoenix is only in `phoenix_test`, see there.
