@@ -23,7 +23,7 @@ checks:
 
 - `mix format --check-formatted`
 - `mix compile --warnings-as-errors`
-- `mix test`
+- `mix test --warnings-as-errors`, and the same in `phoenix_test` after `mix deps.get`
 - `mix docs --warnings-as-errors`
 - `mix deps.unlock --check-unused`
 - `mix hex.build`

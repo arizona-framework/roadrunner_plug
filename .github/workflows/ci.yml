@@ -106,8 +106,14 @@ jobs:
       - name: Get deps
         run: mix deps.get
 
-      - name: Compile
+      - name: Compile without warnings
         run: mix compile --warnings-as-errors
 
       - name: Run tests
-        run: mix test
+        run: mix test --warnings-as-errors
+
+      - name: Run tests with Phoenix
+        working-directory: phoenix_test
+        run: |
+          mix deps.get
+          mix test --warnings-as-errors
