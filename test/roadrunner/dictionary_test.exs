@@ -29,7 +29,8 @@ defmodule Roadrunner.Plug.DictionaryTest do
 
     def call(%{request_path: "/upgrade"} = conn, _opts) do
       Process.put(:user, "alice")
-      WebSockAdapter.upgrade(conn, Socket, nil, [])
+      # As WebSockAdapter does it, with which `phoenix_test` runs a socket.
+      upgrade_adapter(conn, :websocket, {Socket, nil, []})
     end
 
     def call(%{request_path: "/bad"}, _opts) do
